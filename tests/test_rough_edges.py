@@ -245,7 +245,7 @@ def managed(root: Path) -> dict[str, dict[str, object]]:
     return tool
 
 
-def test_a_flat_repo_gets_dot_for_ty_and_no_testpaths(
+def test_a_flat_repo_gets_dot_slash_for_ty_and_no_testpaths(
     make_repo: MAKE, pedantry: CLI
 ) -> None:
     root = make_repo({"pyproject.toml": PYPROJECT, "script.py": "x = 1\n"})
@@ -253,7 +253,7 @@ def test_a_flat_repo_gets_dot_for_ty_and_no_testpaths(
     pedantry("sync", "--path", str(root), "--type", "python")
 
     tool = managed(root)
-    assert tool["ty"]["src"]["include"] == ["."]
+    assert tool["ty"]["src"]["include"] == ["./"]
     assert "testpaths" not in tool["pytest"]["ini_options"]
     assert tool["pytest"]["ini_options"]["python_files"]
 

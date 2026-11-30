@@ -53,6 +53,12 @@ pre-commit:
         [ -z "$FILES" ] || uv run ruff check --fix $FILES
       stage_fixed: true
 
+    # Type check Python (the whole project: [tool.ty.src] decides which files)
+    ty:
+      glob: "*.py"
+      run: uv run ty check
+      stage_fixed: false # reports only, fixes nothing
+
     # Find dead Python code
     vulture:
       glob: "*.py"

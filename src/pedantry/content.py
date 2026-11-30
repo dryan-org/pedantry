@@ -109,6 +109,14 @@ def prettierignore_block(version: str) -> str:
 
 # ----------------------------------------------------------------- lefthook
 
+_TY = """\
+    # Type check Python (the whole project: [tool.ty.src] decides which files)
+    ty:
+      glob: "*.py"
+      run: uv run ty check
+      stage_fixed: false # reports only, fixes nothing
+"""
+
 _PRETTIER = """\
     # Format files
     prettier:
@@ -179,6 +187,7 @@ STYLELINT_CONFIGS = (
     ".stylelintrc.mjs",
 )
 _VULTURE_DEP = re.compile(r"vulture(?![\w.-])")
+_TY_DEP = re.compile(r"ty(?![\w.-])")
 
 
 def _package_json(text: str | None) -> dict[str, object]:
@@ -214,12 +223,13 @@ def _requirement_lists(data: dict[str, object]) -> list[list[object]]:
 
 
 def detect_tools(read: Callable[[str], str | None]) -> frozenset[str]:
-    """Which optional tools the repo has set up: ``eslint``, ``stylelint``, ``vulture``.
+    """Which optional tools the repo has set up: eslint, stylelint, ty, vulture.
 
     A hook for a tool the repo lacks only fails every commit, so sync leaves it
     out. ESLint and Stylelint count once they have a config file (or a
     package.json key); vulture once it is a dependency or has a ``[tool.vulture]``
-    table outside the managed block (the block's own table proves nothing).
+    table outside the managed block (the block's own table proves nothing); ty
+    once it is a dependency.
     """
     tools: set[str] = set()
     package = _package_json(read("package.json"))
@@ -240,16 +250,23 @@ def detect_tools(read: Callable[[str], str | None]) -> frozenset[str]:
         except tomllib.TOMLDecodeError:
             data = {}
         tool = data.get("tool")
-        if (isinstance(tool, dict) and "vulture" in tool) or any(
-            isinstance(req, str) and _VULTURE_DEP.match(req.strip().lower())
+        requirements = [
+            req.strip().lower()
             for reqs in _requirement_lists(data)
             for req in reqs
+            if isinstance(req, str)
+        ]
+        if any(_TY_DEP.match(req) for req in requirements):
+            tools.add("ty")
+        if (isinstance(tool, dict) and "vulture" in tool) or any(
+            _VULTURE_DEP.match(req) for req in requirements
         ):
             tools.add("vulture")
     return frozenset(tools)
 
 
 _TOOL_HINTS = {
+    "ty": "ty is not a dependency",
     "eslint": "no ESLint config file found",
     "stylelint": "no Stylelint config file found",
     "vulture": "vulture is not a dependency and there is no [tool.vulture] table "
@@ -275,8 +292,8 @@ def lefthook_commands(
 
     ``ts_major`` is the TypeScript major the repo uses: typescript-eslint cannot
     run on 7 or later, so the eslint hook then covers JavaScript and JSON only.
-    ``tools`` is what :func:`detect_tools` found: eslint, stylelint and vulture
-    hooks appear only for tools in it (``None`` means all of them).
+    ``tools`` is what :func:`detect_tools` found: eslint, stylelint, ty and
+    vulture hooks appear only for tools in it (``None`` means all of them).
     """
     kinds = effective(types)
 
@@ -335,6 +352,8 @@ def lefthook_commands(
                 ),
             ),
         ]
+        if has("ty"):
+            commands.append(("ty", _TY))
         if has("vulture"):
             commands.append(
                 (
@@ -423,7 +442,8 @@ def detect_layout(root: Path, pyproject: str | None) -> Layout:
             and child.name not in _NOT_PACKAGES
             and (child / "__init__.py").is_file()
         )
-        include = tuple(packages) or (".",)
+        # "./", never ".": ty matches no files against "." and still passes
+        include = tuple(packages) or ("./",)
     tests = next((n for n in ("tests", "test") if (root / n).is_dir()), None)
     return Layout(
         python=python_lower_bound(pyproject),
