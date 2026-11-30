@@ -73,11 +73,11 @@ Writes the managed files for the pinned version and types. Run it again and noth
 | `pedantry.toml` (no pyproject) | The pin only.                                                                                     |
 | `.pedantry/*` with `--vendor`  | Local copies of the JS configs, see below.                                                        |
 
-The Python block fits the repo instead of assuming a layout: ruff `target-version` and ty `python-version` come from the lower bound of `[project] requires-python` (3.13 when it says nothing), ty `include` is `src` if that exists, else the top-level package directories, else `.`, and pytest `testpaths` is `tests` or `test` if one exists (omitted otherwise). Rerun sync after adding such a directory.
+The Python block fits the repo instead of assuming a layout: ruff `target-version` and ty `python-version` come from the lower bound of `[project] requires-python` (3.13 when it says nothing), ty `include` is `src` if that exists, else the top-level package directories, else `./`, and pytest `testpaths` is `tests` or `test` if one exists (omitted otherwise). Rerun sync after adding such a directory.
 
 Stamped files start with `pedantry X.Y.Z: managed by pedantry sync, do not edit.`
 
-The `eslint`, `stylelint` and `vulture` jobs are written only when the repo has the tool: an ESLint or Stylelint config file (or `eslintConfig` / `stylelint` key in `package.json`), and for vulture a dependency (`dependency-groups`, optional dependencies or `[project] dependencies`) or a `[tool.vulture]` table outside the managed block. `check` applies the same rule, so adding a config later makes `check` ask for a sync.
+The `eslint`, `stylelint`, `ty` and `vulture` jobs are written only when the repo has the tool: an ESLint or Stylelint config file (or `eslintConfig` / `stylelint` key in `package.json`), for ty a dependency (the job checks the whole project, not only staged files), and for vulture a dependency (`dependency-groups`, optional dependencies or `[project] dependencies`) or a `[tool.vulture]` table outside the managed block. `check` applies the same rule, so adding a config later makes `check` ask for a sync.
 
 `sync --upgrade` also moves the `@dryan/pedantry` npm pin in `package.json` to the new tag (`npm install --save-dev github:dryan-org/pedantry#vX.Y.Z`) when it lists the package; without npm it prints the command instead. In the same call it raises `eslint`, `@eslint/js` and `stylelint` when `package.json` lists them below the major pedantry's configs need (10, 10 and 17), so the lockfile also installs under npm 10; the bump is reported in the output (`npm.bumped` with `--json`).
 

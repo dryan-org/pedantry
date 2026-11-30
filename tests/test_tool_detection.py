@@ -17,7 +17,7 @@ PACKAGE = '{\n  "name": "demo",\n  "private": true\n}\n'
 
 def hooks(root: Path) -> set[str]:
     text = (root / "lefthook.yml").read_text()
-    names = ("eslint", "stylelint", "vulture", "ruff-check")
+    names = ("eslint", "stylelint", "ty", "vulture", "ruff-check")
     return {name for name in names if f"\n    {name}:\n" in text}
 
 
@@ -81,6 +81,26 @@ def test_vulture_needs_a_dependency_or_its_own_table(
     pedantry("sync", "--path", str(root), "--type", "python")
 
     assert ("vulture" in hooks(root)) is wanted
+    assert pedantry("check", "--path", str(root)).exit_code == 0
+
+
+@pytest.mark.parametrize(
+    ("pyproject", "wanted"),
+    [
+        (PYPROJECT, False),
+        (PYPROJECT + '\n[dependency-groups]\ndev = ["ty>=0.0.90"]\n', True),
+        (PYPROJECT + '\n[project.optional-dependencies]\ndev = ["ty"]\n', True),
+        (PYPROJECT + '\n[dependency-groups]\ndev = ["typer", "ty-extras"]\n', False),
+    ],
+)
+def test_ty_needs_a_dependency(
+    pyproject: str, wanted: bool, make_repo: MAKE, pedantry: CLI
+) -> None:
+    root = make_repo({"pyproject.toml": pyproject})
+
+    pedantry("sync", "--path", str(root), "--type", "python")
+
+    assert ("ty" in hooks(root)) is wanted
     assert pedantry("check", "--path", str(root)).exit_code == 0
 
 
